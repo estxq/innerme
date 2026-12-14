@@ -30,7 +30,20 @@ const COUNTRY_CODES = [
 ];
 
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyaBDJ8He8DH-jDQl0kDFa3sNYmYJ8_gFj2MA-ZDmh0sg9VvlehpP4Ti7LZpksq1lOR5w/exec";
-const DEADLINE = new Date("2026-12-31T23:59:00+08:00");
+const SGT_OFFSET_MS = 8 * 3600000;
+// Rolls over automatically: always the last day of the current month, 11:59pm Singapore time.
+function getMonthEndDeadline(now: number = Date.now()): number {
+  const sgt = new Date(now + SGT_OFFSET_MS); // shifted so UTC getters read Singapore wall-clock
+  let y = sgt.getUTCFullYear();
+  let m = sgt.getUTCMonth();
+  const endOf = (yy: number, mm: number) => Date.UTC(yy, mm + 1, 1) - SGT_OFFSET_MS - 60000;
+  let end = endOf(y, m);
+  if (now >= end) { // past 11:59pm on the last day -> count to the end of next month
+    m += 1;
+    end = endOf(y, m);
+  }
+  return end;
+}
 // Strength of the purple lens overlay at the "Sunny" end of the slider.
 const MAX_LENS_TINT = 0.68;
 
@@ -96,11 +109,11 @@ function CountryPicker({ value, onChange }: { value: string; onChange: (code: st
 }
 
 
-function useCountdown(target: Date) {
+function useCountdown() {
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
   useEffect(() => {
     function tick() {
-      const diff = Math.max(0, target.getTime() - Date.now());
+      const diff = Math.max(0, getMonthEndDeadline() - Date.now());
       setTimeLeft({
         days: Math.floor(diff / 86400000),
         hours: Math.floor((diff % 86400000) / 3600000),
@@ -111,7 +124,7 @@ function useCountdown(target: Date) {
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [target]);
+  }, []);
   return timeLeft;
 }
 
@@ -130,7 +143,7 @@ export default function GiveawayPage() {
   const [agreed, setAgreed] = useState(false);
   const [lensTint, setLensTint] = useState(100); // 0 = transparent, 100 = full purple
 
-  const countdown = useCountdown(DEADLINE);
+  const countdown = useCountdown();
 
   function toggleGoal(goal: string) {
     setFinancialGoals(prev =>
