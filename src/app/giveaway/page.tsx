@@ -141,6 +141,12 @@ export default function GiveawayPage() {
   const [financialGoals, setFinancialGoals] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [trafficSource, setTrafficSource] = useState("direct");
+  useEffect(() => {
+    // Where this visitor came from, e.g. ?utm_source=whatsapp or ?utm_source=meta
+    const src = new URLSearchParams(window.location.search).get("utm_source");
+    if (src) setTrafficSource(src.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "").slice(0, 40) || "direct");
+  }, []);
   const [loading, setLoading] = useState(false);
   const [phoneError, setPhoneError] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -189,6 +195,7 @@ export default function GiveawayPage() {
           residency,
           savings_goal_2026: savingsGoal,
           financial_goals: financialGoals.join(", "),
+          traffic_source: trafficSource,
           source: "giveaway",
         }),
       });
