@@ -44,6 +44,8 @@ function getMonthEndDeadline(now: number = Date.now()): number {
   }
   return end;
 }
+const SHARE_URL = "https://innerme.sg/giveaway?utm_source=whatsapp&utm_medium=share";
+const SHARE_MESSAGE = `Hey! InnerMe is giving a free pair of sporting sunglasses to everyone who completes a short 20-min financial planning session. No lucky draw. Sign up takes 1 min: ${SHARE_URL}`;
 // Strength of the purple lens overlay at the "Sunny" end of the slider.
 const MAX_LENS_TINT = 0.68;
 
@@ -138,6 +140,7 @@ export default function GiveawayPage() {
   const [savingsGoal, setSavingsGoal] = useState("");
   const [financialGoals, setFinancialGoals] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [phoneError, setPhoneError] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -209,6 +212,23 @@ export default function GiveawayPage() {
           <p className="text-[#9a9490] font-light text-sm leading-relaxed max-w-xs mx-auto">
             Our team will be in touch with you to arrange a time.
           </p>
+          <div className="mt-10 pt-8 border-t border-[#e8e4df] max-w-xs mx-auto">
+            <p className="text-sm text-[#0f172a] font-light mb-1">Know someone who&apos;d want a pair?</p>
+            <p className="text-xs text-[#9a9490] font-light mb-5">Send them the link, it takes them 1 minute.</p>
+            <a href={`https://wa.me/?text=${encodeURIComponent(SHARE_MESSAGE)}`}
+              target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 w-full bg-[#25D366] text-white text-sm font-medium px-6 py-3.5 hover:bg-[#1ebe5b] transition-colors">
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35zM12.04 2C6.5 2 2 6.5 2 12.04c0 1.77.46 3.5 1.34 5.02L2 22l5.07-1.33a10 10 0 0 0 4.97 1.27h.01c5.54 0 10.04-4.5 10.04-10.04 0-2.68-1.04-5.2-2.94-7.1A9.97 9.97 0 0 0 12.04 2z"/>
+              </svg>
+              Share on WhatsApp
+            </a>
+            <button type="button"
+              onClick={() => { navigator.clipboard?.writeText(SHARE_URL); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2000); }}
+              className="mt-3 text-xs text-[#9a9490] underline underline-offset-4 hover:text-[#0f172a] transition-colors">
+              {linkCopied ? "Link copied!" : "Or copy link"}
+            </button>
+          </div>
         </div>
       </div>
     );
