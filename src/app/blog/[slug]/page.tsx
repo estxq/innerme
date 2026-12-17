@@ -8,6 +8,19 @@ import { urlFor } from "@/sanity/lib/image";
 import VideoEmbed from "@/components/VideoEmbed";
 import { resolveVideosInBody, type ResolvedVideo } from "@/lib/video";
 
+/** CMS links are rendered as-is, so only allow web, mail and phone links (no javascript: or data:). */
+function safeHref(href: unknown): string | undefined {
+  if (typeof href !== "string") return undefined;
+  const trimmed = href.trim();
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  try {
+    const u = new URL(trimmed);
+    return ["http:", "https:", "mailto:", "tel:"].includes(u.protocol) ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const revalidate = 60;
 
 type Post = {
@@ -68,7 +81,7 @@ const buildPortableTextComponents = (
   marks: {
     link: ({ children, value }) => (
       <a
-        href={value?.href}
+        href={safeHref(value?.href)}
         target="_blank"
         rel="noopener noreferrer"
         className="text-[#0f172a] underline underline-offset-2 hover:text-[#c8a96e] transition-colors"

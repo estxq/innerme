@@ -27,10 +27,11 @@ function detectPlatform(rawUrl: string): VideoPlatform | null {
   } catch {
     return null;
   }
-  if (host === "youtu.be" || host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")) {
+  const isOrSub = (domain: string) => host === domain || host.endsWith("." + domain);
+  if (host === "youtu.be" || isOrSub("youtube.com") || isOrSub("youtube-nocookie.com")) {
     return "youtube";
   }
-  if (host.endsWith("tiktok.com")) return "tiktok";
+  if (isOrSub("tiktok.com")) return "tiktok";
   return null;
 }
 
@@ -99,7 +100,10 @@ export async function resolveVideo(rawUrl: string): Promise<ResolvedVideo | null
   const oembed = await fetchOEmbed(platform, rawUrl);
 
   if (platform === "youtube") {
-    const id = youTubeId(rawUrl);
+    const rawId = youTubeId(rawUrl);
+    // YouTube IDs are exactly 11 URL-safe characters; anything else is rejected
+    // so nothing unexpected gets spliced into the embed URL.
+    const id = rawId && /^[A-Za-z0-9_-]{11}$/.test(rawId) ? rawId : null;
     if (!id) return { platform, href: rawUrl, embedUrl: null };
 
     return {
@@ -116,7 +120,8 @@ export async function resolveVideo(rawUrl: string): Promise<ResolvedVideo | null
 
   // TikTok: short share links (vm.tiktok.com/ZSxxxx) have no ID in the URL,
   // so we lean on oEmbed's embed_product_id to recover it.
-  const id = tikTokId(rawUrl) ?? oembed?.embed_product_id ?? null;
+  const candidate = tikTokId(rawUrl) ?? oembed?.embed_product_id ?? null;
+  const id = candidate && /^\d{6,25}$/.test(candidate) ? candidate : null;
   if (!id) return { platform, href: rawUrl, embedUrl: null };
 
   return {
