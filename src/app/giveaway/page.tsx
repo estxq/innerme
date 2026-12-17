@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { trackEvent } from "@/lib/fbq";
+import { useHoneypot, HoneypotField } from "@/lib/honeypot";
 
 const COUNTRY_CODES = [
   { code: "+65", flag: "🇸🇬", name: "Singapore" },
@@ -30,11 +31,17 @@ const COUNTRY_CODES = [
 ];
 
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyaBDJ8He8DH-jDQl0kDFa3sNYmYJ8_gFj2MA-ZDmh0sg9VvlehpP4Ti7LZpksq1lOR5w/exec";
+/** Where this visitor came from, e.g. ?utm_source=whatsapp or ?utm_source=meta */
+function getTrafficSource(): string {
+  const src = new URLSearchParams(window.location.search).get("utm_source") ?? "";
+  return src.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "").slice(0, 40) || "direct";
+}
+
 const SGT_OFFSET_MS = 8 * 3600000;
 // Rolls over automatically: always the last day of the current month, 11:59pm Singapore time.
 function getMonthEndDeadline(now: number = Date.now()): number {
   const sgt = new Date(now + SGT_OFFSET_MS); // shifted so UTC getters read Singapore wall-clock
-  let y = sgt.getUTCFullYear();
+  const y = sgt.getUTCFullYear();
   let m = sgt.getUTCMonth();
   const endOf = (yy: number, mm: number) => Date.UTC(yy, mm + 1, 1) - SGT_OFFSET_MS - 60000;
   let end = endOf(y, m);
@@ -131,6 +138,7 @@ function useCountdown() {
 }
 
 export default function GiveawayPage() {
+  const hp = useHoneypot();
   const [name, setName] = useState("");
   const [countryCode, setCountryCode] = useState("+65");
   const [phone, setPhone] = useState("");
@@ -141,12 +149,6 @@ export default function GiveawayPage() {
   const [financialGoals, setFinancialGoals] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [trafficSource, setTrafficSource] = useState("direct");
-  useEffect(() => {
-    // Where this visitor came from, e.g. ?utm_source=whatsapp or ?utm_source=meta
-    const src = new URLSearchParams(window.location.search).get("utm_source");
-    if (src) setTrafficSource(src.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "").slice(0, 40) || "direct");
-  }, []);
   const [loading, setLoading] = useState(false);
   const [phoneError, setPhoneError] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -183,8 +185,9 @@ export default function GiveawayPage() {
     if (!agreed) { setPhoneError("Please agree to the terms before submitting."); return; }
     setPhoneError("");
     setLoading(true);
+    const bot = hp.isBot();
     try {
-      await fetch(GOOGLE_SCRIPT_URL, {
+      if (!bot) await fetch(GOOGLE_SCRIPT_URL, {
         method: "POST", mode: "no-cors",
         headers: { "Content-Type": "text/plain" },
         body: JSON.stringify({
@@ -195,12 +198,13 @@ export default function GiveawayPage() {
           residency,
           savings_goal_2026: savingsGoal,
           financial_goals: financialGoals.join(", "),
-          traffic_source: trafficSource,
+          traffic_source: getTrafficSource(),
           source: "giveaway",
+          ...hp.payload(),
         }),
       });
     } catch {}
-    trackEvent("Lead", { content_name: "Giveaway Entry" });
+    if (!bot) trackEvent("Lead", { content_name: "Giveaway Entry" });
     setLoading(false);
     setSubmitted(true);
   }
@@ -410,6 +414,7 @@ export default function GiveawayPage() {
       <div className="max-w-2xl mx-auto px-6 py-10">
         <p className="text-xs tracking-[0.25em] text-[#9a9490] uppercase mb-6">Enter the giveaway</p>
         <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+                <HoneypotField inputRef={hp.ref} />
           <div className="flex flex-col gap-1.5">
             <label className="text-[10px] tracking-[0.2em] text-[#9a9490] uppercase">Name</label>
             <input type="text" value={name} onChange={e => setName(e.target.value)}

@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, Suspense, type JSX } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { trackEvent } from "@/lib/fbq";
+import { useHoneypot, HoneypotField } from "@/lib/honeypot";
 
 const COUNTRY_CODES = [
   { code: "+65", flag: "🇸🇬", name: "Singapore" },
@@ -422,6 +423,7 @@ type Stage = "intro" | "profile" | "quiz" | "gate" | "share" | "waiting" | "resu
 const AGE_RANGES = ["18–24", "25–34", "35–44", "45+"];
 
 function CouplesQuiz() {
+  const hp = useHoneypot();
   const searchParams = useSearchParams();
   const partnerParam = searchParams.get("p");
   const isPartnerB = !!partnerParam;
@@ -466,28 +468,30 @@ function CouplesQuiz() {
   function handleGateSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) return;
+    const bot = hp.isBot();
 
     if (!isPartnerB) {
       const encoded = encodeData(answers, name, gender, ageRange);
       const url = `${window.location.origin}/couple-compatibility?p=${encoded}`;
       setShareUrl(url);
-      fetch("https://script.google.com/macros/s/AKfycbyaBDJ8He8DH-jDQl0kDFa3sNYmYJ8_gFj2MA-ZDmh0sg9VvlehpP4Ti7LZpksq1lOR5w/exec", {
+      if (!bot) fetch("https://script.google.com/macros/s/AKfycbyaBDJ8He8DH-jDQl0kDFa3sNYmYJ8_gFj2MA-ZDmh0sg9VvlehpP4Ti7LZpksq1lOR5w/exec", {
         method: "POST", mode: "no-cors",
         headers: { "Content-Type": "text/plain" },
         body: JSON.stringify({
           name, phone: `${countryCode.replace(/^\+/, "")} ${phone}`, gender, ageRange,
           source: "couples", role: "partner-a",
+          ...hp.payload(),
           ...buildAnswerFields(answers),
         }),
       }).catch(() => {});
-      trackEvent("Lead", { content_name: "Couple Compatibility Quiz", content_category: "Partner A" });
+      if (!bot) trackEvent("Lead", { content_name: "Couple Compatibility Quiz", content_category: "Partner A" });
       setStage("share");
     } else {
       const typeA = getPersonality(partnerAData!.answers);
       const typeB = getPersonality(answers);
       const key = `${typeA}-${typeB}`;
       const pairing = pairings[key] ?? { name: "The Unique Pair", pct: 50, desc: "Your combination is one of a kind.", tip: "Keep communicating." };
-      fetch("https://script.google.com/macros/s/AKfycbyaBDJ8He8DH-jDQl0kDFa3sNYmYJ8_gFj2MA-ZDmh0sg9VvlehpP4Ti7LZpksq1lOR5w/exec", {
+      if (!bot) fetch("https://script.google.com/macros/s/AKfycbyaBDJ8He8DH-jDQl0kDFa3sNYmYJ8_gFj2MA-ZDmh0sg9VvlehpP4Ti7LZpksq1lOR5w/exec", {
         method: "POST", mode: "no-cors",
         headers: { "Content-Type": "text/plain" },
         body: JSON.stringify({
@@ -495,11 +499,12 @@ function CouplesQuiz() {
           result: pairing.name,
           source: "couples",
           role: "partner-b",
+          ...hp.payload(),
           partnerName: partnerAData!.name,
           ...buildAnswerFields(answers),
         }),
       }).catch(() => {});
-      trackEvent("Lead", { content_name: "Couple Compatibility Quiz", content_category: "Partner B" });
+      if (!bot) trackEvent("Lead", { content_name: "Couple Compatibility Quiz", content_category: "Partner B" });
       setResult({ typeA, typeB, pairing, nameB: name, genderB: gender });
       setStage("result");
     }
@@ -673,6 +678,7 @@ function CouplesQuiz() {
                 {isPartnerB ? "Enter your details to unlock your compatibility result." : "Enter your details and we'll generate a link for your partner next."}
               </p>
               <form onSubmit={handleGateSubmit} className="flex flex-col gap-0">
+                <HoneypotField inputRef={hp.ref} />
                 <div className="border-t border-[#e8e4df]">
                   <input value={name} onChange={e => setName(e.target.value)}
                     placeholder="Your name" required

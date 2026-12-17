@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { trackEvent } from "@/lib/fbq";
+import { useHoneypot, HoneypotField } from "@/lib/honeypot";
 
 const COUNTRY_CODES = [
   { code: "+65", flag: "🇸🇬", name: "Singapore" },
@@ -187,6 +188,7 @@ const slideVariants = {
 };
 
 export default function QuizPage() {
+  const hp = useHoneypot();
   const [stage, setStage] = useState<Stage>("intro");
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -257,7 +259,8 @@ export default function QuizPage() {
     setLeads(updated);
     localStorage.setItem("quiz_leads", JSON.stringify(updated));
 
-    fetch(GOOGLE_SCRIPT_URL, {
+    const bot = hp.isBot();
+    if (!bot) fetch(GOOGLE_SCRIPT_URL, {
       method: "POST", mode: "no-cors",
       headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({
@@ -265,6 +268,7 @@ export default function QuizPage() {
         phone: `${countryCode.replace(/^\+/, "")} ${phone}`,
         result: p.name,
         source: "quiz",
+        ...hp.payload(),
         q1_age: quizData[0].opts[["A","B","C","D"].indexOf(answers[0])] ?? "",
         q2_extra_money: quizData[1].opts[["A","B","C","D"].indexOf(answers[1])] ?? "",
         q3_financial_fear: quizData[2].opts[["A","B","C","D"].indexOf(answers[2])] ?? "",
@@ -278,7 +282,7 @@ export default function QuizPage() {
       }),
     }).catch(() => {});
 
-    trackEvent("Lead", { content_name: "Financial Persona Quiz", content_category: p.name });
+    if (!bot) trackEvent("Lead", { content_name: "Financial Persona Quiz", content_category: p.name });
     setResult(tier);
     setDirection(1);
     setStage("result");
@@ -393,6 +397,7 @@ export default function QuizPage() {
                 Enter your details to unlock your Financial Personality.
               </p>
               <form onSubmit={handleSubmit} className="flex flex-col">
+                <HoneypotField inputRef={hp.ref} />
                 <div className="flex flex-col gap-1.5 mb-6">
                   <label className="text-[10px] tracking-[0.2em] text-[#9a9490] uppercase">Name</label>
                   <input value={name} onChange={e => setName(e.target.value)}

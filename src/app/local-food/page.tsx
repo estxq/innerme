@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { trackEvent } from "@/lib/fbq";
+import { useHoneypot, HoneypotField } from "@/lib/honeypot";
 
 const COUNTRY_CODES = [
   { code: "+65", flag: "🇸🇬", name: "Singapore" },
@@ -311,6 +312,7 @@ const slideVariants = {
 };
 
 export default function LocalFoodQuizPage() {
+  const hp = useHoneypot();
   const [stage, setStage] = useState<Stage>("intro");
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -362,7 +364,8 @@ export default function LocalFoodQuizPage() {
 
     const food = getResult(answers);
 
-    fetch(GOOGLE_SCRIPT_URL, {
+    const bot = hp.isBot();
+    if (!bot) fetch(GOOGLE_SCRIPT_URL, {
       method: "POST", mode: "no-cors",
       headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({
@@ -370,6 +373,7 @@ export default function LocalFoodQuizPage() {
         phone: `${countryCode.replace(/^\+/, "")} ${phone}`,
         result: foods[food].name,
         source: "localfood",
+        ...hp.payload(),
         ...Object.fromEntries(
           quizData.map((item, i) => [
             `q${i + 1}`,
@@ -379,7 +383,7 @@ export default function LocalFoodQuizPage() {
       }),
     }).catch(() => {});
 
-    trackEvent("Lead", { content_name: "Local Food Quiz", content_category: foods[food].name });
+    if (!bot) trackEvent("Lead", { content_name: "Local Food Quiz", content_category: foods[food].name });
     setResult(food);
     setStage("result");
   }
@@ -502,6 +506,7 @@ export default function LocalFoodQuizPage() {
                 Enter your details to find out which local food you are.
               </p>
               <form onSubmit={handleSubmit} className="flex flex-col">
+                <HoneypotField inputRef={hp.ref} />
                 <div className="flex flex-col gap-1.5 mb-6">
                   <label className="text-[10px] tracking-[0.2em] text-[#9a9490] uppercase">Name</label>
                   <input value={name} onChange={e => setName(e.target.value)}
